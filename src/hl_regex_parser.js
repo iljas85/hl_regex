@@ -1,0 +1,338 @@
+class EBNFParser {
+  constructor() {
+    this.initGrammar();
+  }
+
+  initGrammar() {
+    this.tokenTypes = {
+      WHITESPACE: { regex: /\s+/, ignore: true },
+      COMMENT: { regex: /\(\*[\s\S]*?\*\)/, ignore: true },
+      TERMINAL: { regex: /"[^"]*"|'[^']*'/ },
+      IDENTIFIER: { regex: /[a-zA-Z_][a-zA-Z0-9_]*/ },
+      EQUALS: { regex: /=/ },
+      SEMICOLON: { regex: /;/ },
+      PIPE: { regex: /\|/ },
+      QUESTION: { regex: /\?\??/ },
+      STAR: { regex: /\*\??/ },
+      PLUS: { regex: /\+\??/ },
+      LBRACE: { regex: /{/ },
+      RBRACE: { regex: /}\??/ },
+      COMMA: { regex: /,/ },
+      LPAREN: { regex: /\(/ },
+      RPAREN: { regex: /\)/ },
+      NUMBER: { regex: /\d+/ },
+	  TILDE: { regex: /~/ }
+    };
+  }
+
+  tokenize(input) {
+    let tokens = [];
+    let pos = 0;
+
+    while (pos < input.length) {
+      let matched = false;
+
+      for (const [type, { regex, ignore }] of Object.entries(this.tokenTypes)) {
+        const match = input.slice(pos).match(regex);
+        if (match && match.index === 0) {
+          if (!ignore) {
+            tokens.push({ type, value: match[0] });
+          }
+          pos += match[0].length;
+          matched = true;
+          break;
+        }
+      }
+
+      if (!matched) {
+        throw new Error(`Unexpected character at position ${pos}: '${input[pos]}'`);
+      }
+    }
+
+    return tokens;
+  }
+
+  /**
+   * Парсит строку EBNF в AST 
+   * @param {string} Строка в формате EBNF
+   * @returns {object} ast - Абстрактное синтаксическое дерево
+   */
+  parse(input) {
+    this.tokens = this.tokenize(input);
+    this.current = 0;
+    return this.parseGrammar();
+  }
+
+  parseGrammar() {
+    const productions = [];
+    while (this.current < this.tokens.length) {
+      productions.push(this.parseProduction());
+    }
+    return { type: 'grammar', productions };
+  }
+
+  parseProduction() {
+    const identifier = this.consume('IDENTIFIER');
+    this.consume('EQUALS');
+    const expression = this.parseExpression();
+    this.consume('SEMICOLON');
+    return { type: 'production', identifier, expression };
+  }
+
+  parseExpression() {
+    let left = this.parseSequence();
+    
+    while (this.match('PIPE')) {
+      this.advance();
+      const right = this.parseSequence();
+      left = { type: 'alternative', left, right };
+    }
+    
+    return left;
+  }
+
+  parseSequence() {
+    let left = this.parseTerm();
+    
+    while (this.peek() !== undefined &&
+           this.peek().type !== 'PIPE' && 
+           this.peek().type !== 'SEMICOLON' && 
+           this.peek().type !== 'RPAREN' && 
+           this.peek().type !== 'RBRACE') {
+      const right = this.parseTerm();
+      left = { type: 'sequence', left, right };
+    }
+    
+    return left;
+  }
+
+  parseTerm() {
+    let expr = this.parseFactor();
+    
+    const token = this.peek();
+	if (token === undefined) {
+		return expr;
+	}
+	
+    if (token.type === 'QUESTION' || token.type === 'STAR' || token.type === 'PLUS') {
+      this.advance();
+      return { type: 'repetition', operator: token.value, expression: expr };
+    }
+    
+    if (token.type === 'LBRACE') {
+      this.advance();
+      const min = this.consume('NUMBER').value;
+      
+      if (this.match('COMMA')) {
+        this.advance();
+        if (this.match('RBRACE')) {
+          const rb = this.consume('RBRACE').value;
+          return { type: 'repetition', operator: '{' + min + ',' + rb, min: min, max: null, expression: expr };
+        } else {
+          const max = this.consume('NUMBER').value;
+          const rb = this.consume('RBRACE').value;
+          return { type: 'repetition', operator: '{' + min + ',' + max + rb, min: min, max: max, expression: expr };
+        }
+      } else {
+        const rb = this.consume('RBRACE').value;
+        return { type: 'repetition', operator: '{' + min + rb, min: min,  max: min, expression: expr };
+      }
+    }
+    
+    return expr;
+  }
+
+  parseFactor() {
+    if (this.match('LPAREN')) {
+      this.advance();
+      const expr = this.parseExpression();
+      this.consume('RPAREN');
+      return { type: 'group', expression: expr };
+    }
+    
+    if (this.match('TERMINAL')) {
+      const token = this.advance();
+      return { type: 'terminal', value: token.value.slice(1, -1) };
+    }
+    
+    if (this.match('IDENTIFIER')) {
+      const token = this.advance();
+      return { type: 'identifier', value: token.value };
+    }
+    
+    throw new Error(`Unexpected token: ${this.peek().type}`);
+  }
+
+  match(type) {
+    if (this.peek() === undefined) {
+		return false;
+    }
+    return this.peek().type === type;
+  }
+
+  peek() {
+    return this.tokens[this.current];
+  }
+
+  advance() {
+    if (this.current < this.tokens.length) {
+      return this.tokens[this.current++];
+    }
+    throw new Error('Unexpected end of input');
+  }
+
+  consume(type) {
+    if (this.match(type)) {
+      return this.advance();
+    }
+    throw new Error(`Expected ${type}, got ${this.peek()?.type}`);
+  }
+  
+  /**
+   * Сериализует AST обратно в строку EBNF
+   * @param {object} ast - Абстрактное синтаксическое дерево
+   * @returns {string} Строка в формате EBNF
+   */
+  serialize(ast) {
+    if (!ast || typeof ast !== 'object') {
+      return '';
+    }
+
+    if (ast.type === 'grammar') {
+      return ast.productions.map(p => this.serialize(p)).join('\n');
+    }
+
+    if (ast.type === 'production') {
+      return `${ast.identifier.value} = ${this.serialize(ast.expression)};`;
+    }
+
+    if (ast.type === 'alternative') {
+      return `${this.serialize(ast.left)} | ${this.serialize(ast.right)}`;
+    }
+
+    if (ast.type === 'sequence') {
+      return `${this.serialize(ast.left)} ${this.serialize(ast.right)}`;
+    }
+
+    if (ast.type === 'repetition') {
+      const expr = this.serialize(ast.expression);
+      if (ast.operator === '?') return `${expr}?`;
+      if (ast.operator === '??') return `${expr}??`;
+      if (ast.operator === '*') return `${expr}*`;
+      if (ast.operator === '*?') return `${expr}*?`;
+      if (ast.operator === '+') return `${expr}+`;
+      if (ast.operator === '+?') return `${expr}+?`;
+      if (ast.operator.startsWith('{')) return `${expr}${ast.operator}`;
+      return `${expr} ${ast.operator}`;
+    }
+
+    if (ast.type === 'group') {
+      return `(${this.serialize(ast.expression)})`;
+    }
+
+    if (ast.type === 'terminal') {
+      // Используем двойные кавычки, экранируя внутренние кавычки
+      const escaped = ast.value.replace(/"/g, '\\"');
+      return `"${escaped}"`;
+    }
+
+    if (ast.type === 'identifier') {
+      return ast.value;
+    }
+
+    throw new Error(`Unknown AST node type: ${ast.type}`);
+  }
+
+ /**
+   * Сериализует AST в строку RegExp
+   * @param {object} ast - Абстрактное синтаксическое дерево
+   * @returns {string} Строка в формате RegExp
+   */
+  toRegExp(ast) {
+    if (!ast || typeof ast !== 'object') {
+      return '';
+    }
+
+    if (ast.type === 'grammar') {
+      const main = ast.productions.find(item => item.type === 'production' && item.identifier.value === 'main');
+	  if (main === undefined) {
+		  throw new Error('Production "main" not found');
+	  }
+      return this.toRegExp2(main, 'grammar');
+    }
+	
+	throw new Error(`Expected AST node type: grammar but was: ${ast.type}`);
+  }
+
+  toRegExp2(ast, parentType) {
+    if (ast.type === 'production') {
+      return `${this.toRegExp2(ast.expression)}`;
+    }
+
+    if (ast.type === 'alternative') {
+		if (parentType === 'alternative') {
+			return `${this.toRegExp2(ast.left, 'alternative')}|${this.toRegExp2(ast.right, 'alternative')}`;
+		} else {
+			return `(${this.toRegExp2(ast.left, 'alternative')}|${this.toRegExp2(ast.right, 'alternative')})`;
+		}
+    }
+
+    if (ast.type === 'sequence') {
+      return `${this.toRegExp2(ast.left)}${this.toRegExp2(ast.right)}`;
+    }
+
+    if (ast.type === 'repetition') {
+      const expr = this.toRegExp2(ast.expression);
+      if (ast.operator === '?') return `${expr}?`;
+      if (ast.operator === '??') return `${expr}??`;
+      if (ast.operator === '*') return `${expr}*`;
+      if (ast.operator === '*?') return `${expr}*?`;
+      if (ast.operator === '+') return `${expr}+`;
+      if (ast.operator === '+?') return `${expr}+?`;
+      if (ast.operator.startsWith('{')) return `${expr}${ast.operator}`;
+      return `${expr} ${ast.operator}`;
+    }
+
+    if (ast.type === 'group') {
+      return `(${this.toRegExp2(ast.expression)})`;
+    }
+
+    if (ast.type === 'terminal') {
+      // Используем двойные кавычки, экранируя внутренние кавычки
+      const escaped = ast.value.replace(/"/g, '\\"');
+      //return `"${escaped}"`;
+	  return escaped;
+    }
+
+    if (ast.type === 'identifier') {
+		if (ast.value === 'digit') {
+			return '\\d';
+		} else if (ast.value === 'anyNonCr') {
+			return '.';
+		} else if (ast.value === 'nonDigit') {
+			return '\\D';
+		} else if (ast.value === 'alphaNum') {
+			return '\\w';
+		} else if (ast.value === 'nonAlphaNum') {
+			return '\\W';
+		} else if (ast.value === 'space') {
+			return '\\s';
+		} else if (ast.value === 'nonSpace') {
+			return '\\S';
+		} else if (ast.value === 'wordBound') {
+			return '\\b';
+		} else if (ast.value === 'nonWordBound') {
+			return '\\B';
+		} else if (ast.value === 'lineStart') {
+			return '^';
+		} else if (ast.value === 'lineEnd') {
+			return '$';
+		}
+      return ast.value;
+    }
+
+    throw new Error(`Unknown AST node type: ${ast.type}`);
+  }
+}
+
+module.exports = EBNFParser;

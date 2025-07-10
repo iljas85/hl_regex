@@ -1,0 +1,16 @@
+{
+  "name": "hl_regex",
+  "version": "1.0.0",
+  "description": "high level regex syntax",
+  "main": "src/hl_regex_parser.js",
+  "scripts": {
+    "test": "jest",
+	"test:watch": "jest --watch",
+    "test:coverage": "jest --coverage"
+  },
+  "author": "Iljas",
+  "license": "ISC",
+  "devDependencies": {
+    "jest": "^29.7.0"
+  }
+}

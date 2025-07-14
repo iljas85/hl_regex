@@ -110,9 +110,9 @@ class EBNFParser {
     let expr = this.parseFactor();
     
     const token = this.peek();
-	if (token === undefined) {
-		return expr;
-	}
+    if (token === undefined) {
+      return expr;
+    }
 	
     if (token.type === 'QUESTION' || token.type === 'STAR' || token.type === 'PLUS') {
       this.advance();
@@ -137,6 +137,29 @@ class EBNFParser {
         const rb = this.consume('RBRACE').value;
         return { type: 'repetition', operator: '{' + min + rb, min: min,  max: min, expression: expr };
       }
+    }
+
+    if (expr.type === 'identifier' && expr.value === 'inRange') {
+      this.consume("LPAREN");
+      const subExpr = this.parseExpression();
+      this.consume('RPAREN');
+      return { type: 'range', expression: { type: 'group', expression: subExpr } };
+    }
+
+    if (expr.type === 'identifier' && expr.value === 'notInRange') {
+      this.consume("LPAREN");
+      const subExpr = this.parseExpression();
+      this.consume('RPAREN');
+      return { type: 'notrange', expression: { type: 'group', expression: subExpr } };
+    }
+
+    if (expr.type === 'terminal' && token.type === 'IDENTIFIER' && token.value === 'to') {
+      this.advance();
+      const rightExpr = this.parseFactor();
+      if (rightExpr.type !== 'terminal') {
+        throw new Error(`Expected terminal, got ${rightExpr.type}`);
+      }
+      return { type: 'interval', left: expr, right: rightExpr };
     }
     
     return expr;
@@ -255,9 +278,9 @@ class EBNFParser {
 
     if (ast.type === 'grammar') {
       const main = ast.productions.find(item => item.type === 'production' && item.identifier.value === 'main');
-	  if (main === undefined) {
-		  throw new Error('Production "main" not found');
-	  }
+      if (main === undefined) {
+        throw new Error('Production "main" not found');
+      }
       return this.toRegExp2(main, 'grammar');
     }
 	
@@ -270,11 +293,13 @@ class EBNFParser {
     }
 
     if (ast.type === 'alternative') {
-		if (parentType === 'alternative') {
-			return `${this.toRegExp2(ast.left, 'alternative')}|${this.toRegExp2(ast.right, 'alternative')}`;
-		} else {
-			return `(${this.toRegExp2(ast.left, 'alternative')}|${this.toRegExp2(ast.right, 'alternative')})`;
-		}
+      if (parentType === 'alternative' || parentType === 'group') {
+        return `${this.toRegExp2(ast.left, 'alternative')}|${this.toRegExp2(ast.right, 'alternative')}`;
+      } else if (parentType == 'range') {
+        return `${this.toRegExp2(ast.left, 'range')}${this.toRegExp2(ast.right, 'range')}`;
+      } else {
+        return `(${this.toRegExp2(ast.left, 'alternative')}|${this.toRegExp2(ast.right, 'alternative')})`;
+      }
     }
 
     if (ast.type === 'sequence') {
@@ -294,7 +319,21 @@ class EBNFParser {
     }
 
     if (ast.type === 'group') {
-      return `(${this.toRegExp2(ast.expression)})`;
+      if (parentType === 'range') {
+        return `${this.toRegExp2(ast.expression, 'range')}`;
+      } else {
+        return `(${this.toRegExp2(ast.expression, 'group')})`;
+      }
+    }
+
+    if (ast.type === 'range') {
+      return `[${this.toRegExp2(ast.expression, 'range')}]`;
+    }
+    if (ast.type === 'notrange') {
+      return `[^${this.toRegExp2(ast.expression, 'range')}]`;
+    }
+    if (ast.type === 'interval') {
+      return `${this.toRegExp2(ast.left, 'interval')}-${this.toRegExp2(ast.right, 'interval')}`;
     }
 
     if (ast.type === 'terminal') {
@@ -305,29 +344,29 @@ class EBNFParser {
     }
 
     if (ast.type === 'identifier') {
-		if (ast.value === 'digit') {
-			return '\\d';
-		} else if (ast.value === 'anyNonCr') {
-			return '.';
-		} else if (ast.value === 'nonDigit') {
-			return '\\D';
-		} else if (ast.value === 'alphaNum') {
-			return '\\w';
-		} else if (ast.value === 'nonAlphaNum') {
-			return '\\W';
-		} else if (ast.value === 'space') {
-			return '\\s';
-		} else if (ast.value === 'nonSpace') {
-			return '\\S';
-		} else if (ast.value === 'wordBound') {
-			return '\\b';
-		} else if (ast.value === 'nonWordBound') {
-			return '\\B';
-		} else if (ast.value === 'lineStart') {
-			return '^';
-		} else if (ast.value === 'lineEnd') {
-			return '$';
-		}
+      if (ast.value === 'digit') {
+        return '\\d';
+      } else if (ast.value === 'anyNonCr') {
+        return '.';
+      } else if (ast.value === 'nonDigit') {
+        return '\\D';
+      } else if (ast.value === 'alphaNum') {
+        return '\\w';
+      } else if (ast.value === 'nonAlphaNum') {
+        return '\\W';
+      } else if (ast.value === 'space') {
+        return '\\s';
+      } else if (ast.value === 'nonSpace') {
+        return '\\S';
+      } else if (ast.value === 'wordBound') {
+        return '\\b';
+      } else if (ast.value === 'nonWordBound') {
+        return '\\B';
+      } else if (ast.value === 'lineStart') {
+        return '^';
+      } else if (ast.value === 'lineEnd') {
+        return '$';
+      }
       return ast.value;
     }
 

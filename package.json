@@ -5,7 +5,7 @@
   "main": "src/hl_regex_parser.js",
   "scripts": {
     "test": "jest",
-	"test:watch": "jest --watch",
+    "test:watch": "jest --watch",
     "test:coverage": "jest --coverage"
   },
   "author": "Iljas",

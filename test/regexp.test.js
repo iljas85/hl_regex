@@ -53,8 +53,18 @@ describe('EBNFParser toRegExp method', () => {
     testSerialize('main = nonWordBound;', '\\B');
   });
 
+
   test('должен выдать регулярку "набор символов"', () => {
-    testSerialize('main = "a" | "b" | "c";', '[abc]');
+    testSerialize('main = inRange("a" | "b" | "c");', '[abc]');
+    //TODO синтаксические ошибки а) не одиночный символ б) не альтернатива в) не диапазон
+  });
+
+  test('должен выдать регулярку "набор символов с диапазоном"', () => {
+    testSerialize('main = inRange("a" to "c" | "0" | "3");', '[a-c03]');
+  });
+
+  test('должен выдать регулярку "не набор символов"', () => {
+    testSerialize('main = notInRange("a" | "b" | "c");', '[^abc]');
   });
 
   test('должен выдать регулярку "альтернатива"', () => {
@@ -66,37 +76,59 @@ describe('EBNFParser toRegExp method', () => {
     testSerialize('main = lineStart "b" lineEnd;', '^b$');
   });
 
-  /*test('should serialize nested groups', () => {
-    testSerialize(
-      'expr = ("(" digit+ ")") | ("[" digit+ "]");',
-      'expr = ("(" digit+ ")") | ("[" digit+ "]");'
-    );
+  test('должен выдать регулярку "любой символ (включая переносы строк)"', () => {
+    testSerialize('main = (space | nonSpace);', '(\\s|\\S)');
   });
 
-  test('should serialize complex grammar', () => {
-    const complexGrammar = `
-      expression = term ("+" term | "-" term)*;
-      term = factor ("*" factor | "/" factor)*;
-      factor = number | "(" expression ")";
-      number = digit+;
-      digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
-    `;
-    
-    testSerialize(complexGrammar, complexGrammar);
+  //TODO синтаксические ошибки г) предопределенные идентификаторы
+  //TODO позиция ошибки
+
+  test('должен выдать регулярку "повторение 0 или более раз"', () => {
+    testSerialize('main = "b"*;', 'b*');
   });
 
-  test('should handle multiple productions', () => {
-    const multiProduction = `
-      digit = "0" | "1";
-      number = digit+;
-    `;
-    
-    testSerialize(multiProduction, multiProduction);
+  test('должен выдать регулярку "повторение 1 или более раз"', () => {
+    testSerialize('main = ("b" | space)+;', '(b|\\s)+');
   });
 
-  test('should throw on unknown node type', () => {
-    expect(() => {
-      parser.serialize({ type: 'unknown' });
-    }).toThrow('Unknown AST node type: unknown');
-  });*/
+  test('должен выдать регулярку "повторение 0 или 1 раз"', () => {
+    testSerialize('main = ("b" | space)?;', '(b|\\s)?');
+  });
+
+  test('должен выдать регулярку "повторение ровно n раз"', () => {
+    testSerialize('main = ("b" | space){3};', '(b|\\s){3}');
+  });
+
+  test('должен выдать регулярку "повторение n или более раз"', () => {
+    testSerialize('main = ("b" | space){3,};', '(b|\\s){3,}');
+  });
+
+  test('должен выдать регулярку "повторение от n до m раз"', () => {
+    testSerialize('main = ("b" | space) {3, 345};', '(b|\\s){3,345}');
+  });
+
+
+  test('должен выдать регулярку "ленивое повторение 0 или более раз"', () => {
+    testSerialize('main = "b"*?;', 'b*?');
+  });
+
+  test('должен выдать регулярку "ленивое повторение 1 или более раз"', () => {
+    testSerialize('main = ("b" | space)+?;', '(b|\\s)+?');
+  });
+
+  test('должен выдать регулярку "ленивое повторение 0 или 1 раз"', () => {
+    testSerialize('main = ("b" | space)??;', '(b|\\s)??');
+  });
+
+  test('должен выдать регулярку "ленивое повторение ровно n раз"', () => {
+    testSerialize('main = ("b" | space){3}?;', '(b|\\s){3}?');
+  });
+
+  test('должен выдать регулярку "ленивое повторение n или более раз"', () => {
+    testSerialize('main = ("b" | space){3,}?;', '(b|\\s){3,}?');
+  });
+
+  test('должен выдать регулярку "ленивое повторение от n до m раз"', () => {
+    testSerialize('main = ("b" | space) {3, 345}?;', '(b|\\s){3,345}?');
+  });
 });

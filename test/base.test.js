@@ -165,8 +165,8 @@ describe('EBNFParser', () => {
           expression: {
             type: 'repetition',
             operator: '{35}',
-			min: '35',
-			max: '35',
+            min: '35',
+            max: '35',
             expression: { type: 'identifier', value: 'digit' }
           }
         }]
@@ -183,8 +183,8 @@ describe('EBNFParser', () => {
           expression: {
             type: 'repetition',
             operator: '{7,}',
-			min: '7',
-			max: null,
+            min: '7',
+            max: null,
             expression: { type: 'identifier', value: 'digit' }
           }
         }]
@@ -201,8 +201,8 @@ describe('EBNFParser', () => {
           expression: {
             type: 'repetition',
             operator: '{3,5}',
-			min: '3',
-			max: '5',
+            min: '3',
+            max: '5',
             expression: { type: 'identifier', value: 'digit' }
           }
         }]
@@ -219,8 +219,8 @@ describe('EBNFParser', () => {
           expression: {
             type: 'repetition',
             operator: '{35}?',
-			min: '35',
-			max: '35',
+            min: '35',
+            max: '35',
             expression: { type: 'identifier', value: 'digit' }
           }
         }]
@@ -237,8 +237,8 @@ describe('EBNFParser', () => {
           expression: {
             type: 'repetition',
             operator: '{7,}?',
-			min: '7',
-			max: null,
+            min: '7',
+            max: null,
             expression: { type: 'identifier', value: 'digit' }
           }
         }]
@@ -255,8 +255,8 @@ describe('EBNFParser', () => {
           expression: {
             type: 'repetition',
             operator: '{3,5}?',
-			min: '3',
-			max: '5',
+            min: '3',
+            max: '5',
             expression: { type: 'identifier', value: 'digit' }
           }
         }]

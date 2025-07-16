@@ -9,6 +9,9 @@ describe('EBNFParser toRegExp method', () => {
 
   const testSerialize = (ebnf, expected) => {
     const ast = parser.parse(ebnf);
+    if (expected === '(b|\\s){n}') {
+      console.log(JSON.stringify(ast));
+    }
     const result = parser.toRegExp(ast);
     expect(result).toEqual(expected);
   };
@@ -53,7 +56,7 @@ describe('EBNFParser toRegExp method', () => {
     testSerialize('main = nonWordBound;', '\\B');
   });
 
-
+  
   test('должен выдать регулярку "набор символов"', () => {
     testSerialize('main = inRange("a" | "b" | "c");', '[abc]');
     //TODO синтаксические ошибки а) не одиночный символ б) не альтернатива в) не диапазон
@@ -77,7 +80,7 @@ describe('EBNFParser toRegExp method', () => {
   });
 
   test('должен выдать регулярку "любой символ (включая переносы строк)"', () => {
-    testSerialize('main = (space | nonSpace);', '(\\s|\\S)');
+    testSerialize('main = (space | nonSpace);', '(?:\\s|\\S)');
   });
 
   //TODO синтаксические ошибки г) предопределенные идентификаторы
@@ -88,23 +91,23 @@ describe('EBNFParser toRegExp method', () => {
   });
 
   test('должен выдать регулярку "повторение 1 или более раз"', () => {
-    testSerialize('main = ("b" | space)+;', '(b|\\s)+');
+    testSerialize('main = ("b" | space)+;', '(?:b|\\s)+');
   });
 
   test('должен выдать регулярку "повторение 0 или 1 раз"', () => {
-    testSerialize('main = ("b" | space)?;', '(b|\\s)?');
+    testSerialize('main = ("b" | space)?;', '(?:b|\\s)?');
   });
 
   test('должен выдать регулярку "повторение ровно n раз"', () => {
-    testSerialize('main = ("b" | space){3};', '(b|\\s){3}');
+    testSerialize('main = ("b" | space){3};', '(?:b|\\s){3}');
   });
 
   test('должен выдать регулярку "повторение n или более раз"', () => {
-    testSerialize('main = ("b" | space){3,};', '(b|\\s){3,}');
+    testSerialize('main = ("b" | space){3,};', '(?:b|\\s){3,}');
   });
 
   test('должен выдать регулярку "повторение от n до m раз"', () => {
-    testSerialize('main = ("b" | space) {3, 345};', '(b|\\s){3,345}');
+    testSerialize('main = ("b" | space) {3, 345};', '(?:b|\\s){3,345}');
   });
 
 
@@ -113,22 +116,46 @@ describe('EBNFParser toRegExp method', () => {
   });
 
   test('должен выдать регулярку "ленивое повторение 1 или более раз"', () => {
-    testSerialize('main = ("b" | space)+?;', '(b|\\s)+?');
+    testSerialize('main = ("b" | space)+?;', '(?:b|\\s)+?');
   });
 
   test('должен выдать регулярку "ленивое повторение 0 или 1 раз"', () => {
-    testSerialize('main = ("b" | space)??;', '(b|\\s)??');
+    testSerialize('main = ("b" | space)??;', '(?:b|\\s)??');
   });
 
   test('должен выдать регулярку "ленивое повторение ровно n раз"', () => {
-    testSerialize('main = ("b" | space){3}?;', '(b|\\s){3}?');
+    testSerialize('main = ("b" | space){3}?;', '(?:b|\\s){3}?');
   });
 
   test('должен выдать регулярку "ленивое повторение n или более раз"', () => {
-    testSerialize('main = ("b" | space){3,}?;', '(b|\\s){3,}?');
+    testSerialize('main = ("b" | space){3,}?;', '(?:b|\\s){3,}?');
   });
 
   test('должен выдать регулярку "ленивое повторение от n до m раз"', () => {
-    testSerialize('main = ("b" | space) {3, 345}?;', '(b|\\s){3,345}?');
+    testSerialize('main = ("b" | space) {3, 345}?;', '(?:b|\\s){3,345}?');
   });
+
+  //TODO логические ошибки д) нет циклов
+
+  test('должен выдать регулярку "именованная группа"', () => {
+    testSerialize('main = group_some("name" | space);', '(?<some>name|\\s)');
+  });
+  test('должен выдать регулярку "ссылка на именованную группу"', () => {
+    testSerialize('main = wordBound group_word(alphaNum+) space+ ref_word wordBound;', '\\b(?<word>\\w+)\\s+\\k<word>\\b');
+  });
+  
+
+  test('должен выдать регулярку "положительный lookahead', () => {
+    testSerialize('main = lineStart ifAhead(anyNonCr* digit) ifAhead(anyNonCr* inRange("A" to "Z")) anyNonCr{8,} lineEnd;', '^(?=.*\\d)(?=.*[A-Z]).{8,}$');
+  });
+  test('должен выдать регулярку "отрицательный lookahead', () => {
+    testSerialize('main = "JavaScript" ifNoAhead("Framework");', 'JavaScript(?!Framework)');
+  });
+  test('должен выдать регулярку "положительный lookbehind', () => {
+    testSerialize('main = ifBehind("$") digit+;', '(?<=\\$)\\d+');
+  });
+  test('должен выдать регулярку "отрицательный lookbehind', () => {
+    testSerialize('main = ifNoBehind("$") digit+;', '(?<!\\$)\\d+');
+  });
+
 });

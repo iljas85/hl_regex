@@ -113,7 +113,7 @@ class EBNFParser {
     if (token === undefined) {
       return expr;
     }
-	
+
     if (token.type === 'QUESTION' || token.type === 'STAR' || token.type === 'PLUS') {
       this.advance();
       return { type: 'repetition', operator: token.value, expression: expr };
@@ -161,6 +161,21 @@ class EBNFParser {
       }
       return { type: 'interval', left: expr, right: rightExpr };
     }
+
+    if (expr.type === 'identifier' && expr.value.startsWith('group_')) {
+      this.consume("LPAREN");
+      const subExpr = this.parseExpression();
+      this.consume('RPAREN');
+      return { type: 'group', name: expr.value.substring('group_'.length), expression: subExpr };
+    }
+
+    if (expr.type === 'identifier' && 
+      (expr.value === 'ifAhead' || expr.value === 'ifNoAhead' || expr.value === 'ifBehind' || expr.value === 'ifNoBehind')) {
+      this.consume("LPAREN");
+      const subExpr = this.parseExpression();
+      this.consume('RPAREN');
+      return { type: expr.value, expression: { type: 'group', expression: subExpr } };
+    }
     
     return expr;
   }
@@ -188,7 +203,7 @@ class EBNFParser {
 
   match(type) {
     if (this.peek() === undefined) {
-		return false;
+      return false;
     }
     return this.peek().type === type;
   }
@@ -283,8 +298,8 @@ class EBNFParser {
       }
       return this.toRegExp2(main, 'grammar');
     }
-	
-	throw new Error(`Expected AST node type: grammar but was: ${ast.type}`);
+
+    throw new Error(`Expected AST node type: grammar but was: ${ast.type}`);
   }
 
   toRegExp2(ast, parentType) {
@@ -318,11 +333,27 @@ class EBNFParser {
       return `${expr} ${ast.operator}`;
     }
 
+    if (ast.type === 'ifAhead' || ast.type === 'ifNoAhead' || ast.type === 'ifBehind' || ast.type === 'ifNoBehind') {
+        return this.toRegExp2(ast.expression, ast.type);
+    }
+
     if (ast.type === 'group') {
       if (parentType === 'range') {
         return `${this.toRegExp2(ast.expression, 'range')}`;
+      } else if (parentType === 'ifAhead') {
+        return `(?=${this.toRegExp2(ast.expression, 'group')})`;
+      } else if (parentType === 'ifNoAhead') {
+        return `(?!${this.toRegExp2(ast.expression, 'group')})`;
+      } else if (parentType === 'ifBehind') {
+        return `(?<=${this.toRegExp2(ast.expression, 'group')})`;
+      } else if (parentType === 'ifNoBehind') {
+        return `(?<!${this.toRegExp2(ast.expression, 'group')})`;
       } else {
-        return `(${this.toRegExp2(ast.expression, 'group')})`;
+        if (ast.name === undefined) {
+          return `(?:${this.toRegExp2(ast.expression, 'group')})`;
+        } else {
+          return `(?<${ast.name}>${this.toRegExp2(ast.expression, 'group')})`;
+        }
       }
     }
 
@@ -338,9 +369,9 @@ class EBNFParser {
 
     if (ast.type === 'terminal') {
       // Используем двойные кавычки, экранируя внутренние кавычки
-      const escaped = ast.value.replace(/"/g, '\\"');
-      //return `"${escaped}"`;
-	  return escaped;
+      let escaped = ast.value.replace(/"/g, '\\"');
+      escaped = escaped.replace(/\$/g, '\\$');
+      return escaped;
     }
 
     if (ast.type === 'identifier') {
@@ -366,8 +397,11 @@ class EBNFParser {
         return '^';
       } else if (ast.value === 'lineEnd') {
         return '$';
+      } else if (ast.value.startsWith('ref_')) {
+        return '\\k<' + ast.value.substring('ref_'.length) + '>';
+      } else {
+        return ast.value;
       }
-      return ast.value;
     }
 
     throw new Error(`Unknown AST node type: ${ast.type}`);

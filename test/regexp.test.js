@@ -9,9 +9,9 @@ describe('EBNFParser toRegExp method', () => {
 
   const testSerialize = (ebnf, expected) => {
     const ast = parser.parse(ebnf);
-    if (expected === '(b|\\s){n}') {
-      console.log(JSON.stringify(ast));
-    }
+    //if (expected === '(b|\\s){n}') {
+    //  console.log(JSON.stringify(ast));
+    //}
     const result = parser.toRegExp(ast);
     expect(result).toEqual(expected);
   };
@@ -59,8 +59,23 @@ describe('EBNFParser toRegExp method', () => {
   
   test('должен выдать регулярку "набор символов"', () => {
     testSerialize('main = inRange("a" | "b" | "c");', '[abc]');
-    //TODO синтаксические ошибки а) не одиночный символ б) не альтернатива в) не диапазон
   });
+  
+  test('должен выбрасывать ошибку когда не одиночный символ в регулярке "набор символов"', () => {
+      expect(() => testSerialize('main = inRange("ab" | "b" | "c");', '[abc]')).toThrow('Expected character');
+    });
+	
+  test('должен выбрасывать ошибку когда не альтернатива и не диапазон в регулярке "набор символов" п.1', () => {
+      expect(() => testSerialize('main = inRange(inRange("a" to "b") | "c"+);', '[abc]')).toThrow('Expected alternative or interval');
+    });
+	
+  test('должен выбрасывать ошибку когда не альтернатива и не диапазон в регулярке "набор символов" п.2', () => {
+      expect(() => testSerialize('main = inRange(inRange("a" | "b"+) | "c");', '[abc]')).toThrow('Expected alternative or interval');
+    });
+	
+  test('должен выбрасывать ошибку когда не альтернатива и не диапазон в регулярке "набор символов" п.3', () => {
+      expect(() => testSerialize('main = inRange(inRange("a" | inRange("b" to "c")));', '[abc]')).toThrow('Expected alternative or interval');
+    });
 
   test('должен выдать регулярку "набор символов с диапазоном"', () => {
     testSerialize('main = inRange("a" to "c" | "0" | "3");', '[a-c03]');
@@ -135,7 +150,7 @@ describe('EBNFParser toRegExp method', () => {
     testSerialize('main = ("b" | space) {3, 345}?;', '(?:b|\\s){3,345}?');
   });
 
-  //TODO логические ошибки д) нет циклов
+  //TODO логические ошибки д) нет циклов, е) есть main
 
   test('должен выдать регулярку "именованная группа"', () => {
     testSerialize('main = group_some("name" | space);', '(?<some>name|\\s)');
@@ -158,4 +173,5 @@ describe('EBNFParser toRegExp method', () => {
     testSerialize('main = ifNoBehind("$") digit+;', '(?<!\\$)\\d+');
   });
 
+  //TODO несколько правил
 });

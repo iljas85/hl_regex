@@ -21,7 +21,7 @@ class EBNFParser {
       LPAREN: { regex: /\(/ },
       RPAREN: { regex: /\)/ },
       NUMBER: { regex: /\d+/ },
-	  TILDE: { regex: /~/ }
+      TILDE: { regex: /~/ }
     };
   }
 
@@ -143,6 +143,7 @@ class EBNFParser {
       this.consume("LPAREN");
       const subExpr = this.parseExpression();
       this.consume('RPAREN');
+      this.validateInRange(expr.value, subExpr);
       return { type: 'range', expression: { type: 'group', expression: subExpr } };
     }
 
@@ -150,6 +151,7 @@ class EBNFParser {
       this.consume("LPAREN");
       const subExpr = this.parseExpression();
       this.consume('RPAREN');
+      this.validateInRange(expr.value, subExpr);
       return { type: 'notrange', expression: { type: 'group', expression: subExpr } };
     }
 
@@ -178,6 +180,30 @@ class EBNFParser {
     }
     
     return expr;
+  }
+
+  validateInRange(inRange, expr) {
+    if (expr.type === 'alternative') {
+      this.validateInRange(inRange, expr.left);
+      this.validateInRange(inRange, expr.right);
+    } else if (expr.type === 'interval') {
+      this.validateInRangeTerminal(inRange, expr.left);
+      this.validateInRangeTerminal(inRange, expr.right);
+    } else if (expr.type === 'terminal') {
+      this.validateInRangeTerminal(inRange, expr);
+    } else {
+      throw new Error(`Expected alternative or interval inside ${inRange}, got ${expr.type}`);
+    }
+  }
+
+  validateInRangeTerminal(inRange, expr) {
+    if (expr.type === 'terminal') {
+      if (expr.value === null || expr.value === undefined || expr.value.length !== 1) {
+        throw new Error(`Expected character inside ${inRange}, got "${expr.value}"`);
+      }
+    } else {
+      throw new Error(`Expected terminal inside ${inRange}, got ${expr.type}`);
+    }
   }
 
   parseFactor() {

@@ -17,7 +17,7 @@ describe('EBNFParser serialize method', () => {
   };
 
   test('should serialize terminal', () => {
-    testSerialize('digit = "0";', 'digit = "0";');
+    testSerialize('aDigit = "0";', 'aDigit = "0";');
   });
 
   test('should serialize identifier', () => {
@@ -35,13 +35,13 @@ describe('EBNFParser serialize method', () => {
   });
 
   test('should serialize alternatives', () => {
-    testSerialize('digit = "0" | "1";', 'digit = "0" | "1";');
+    testSerialize('bit = "0" | "1";', 'bit = "0" | "1";');
   });
 
   test('should serialize multiple alternatives', () => {
     testSerialize(
-      'digit = "0" | "1" | "2" | "3";',
-      'digit = "0" | "1" | "2" | "3";'
+      'fDigit = "0" | "1" | "2" | "3";',
+      'fDigit = "0" | "1" | "2" | "3";'
     );
   });
 
@@ -98,8 +98,8 @@ describe('EBNFParser serialize method', () => {
       expression = term ("+" term | "-" term)*;
       term = factor ("*" factor | "/" factor)*;
       factor = number | "(" expression ")";
-      number = digit+;
-      digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
+      number = decDigit+;
+      decDigit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
     `;
     
     testSerialize(complexGrammar, complexGrammar);
@@ -107,8 +107,8 @@ describe('EBNFParser serialize method', () => {
 
   test('should handle multiple productions', () => {
     const multiProduction = `
-      digit = "0" | "1";
-      number = digit+;
+      bit = "0" | "1";
+      number = bit+;
     `;
     
     testSerialize(multiProduction, multiProduction);

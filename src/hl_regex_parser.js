@@ -21,7 +21,6 @@ class EBNFParser {
       LPAREN: { regex: /\(/ },
       RPAREN: { regex: /\)/ },
       NUMBER: { regex: /\d+/ },
-      TILDE: { regex: /~/ }
     };
   }
 
@@ -76,7 +75,23 @@ class EBNFParser {
     this.consume('EQUALS');
     const expression = this.parseExpression();
     this.consume('SEMICOLON');
+    this.validateProduction(identifier);
     return { type: 'production', identifier, expression };
+  }
+
+  validateProduction(identifier) {
+    if (identifier.value === 'anyNonCr' || 
+      identifier.value === 'digit' || identifier.value === 'nonDigit' ||
+      identifier.value === 'alphaNum' || identifier.value === 'nonAlphaNum' ||
+      identifier.value === 'space' || identifier.value === 'nonSpace' ||
+      identifier.value === 'wordBound' || identifier.value === 'nonWordBound' ||
+      identifier.value === 'lineStart' || identifier.value === 'lineEnd' ||
+      identifier.value === 'inRange' || identifier.value === 'notInRange' || identifier.value === 'to' ||
+      identifier.value === 'ifAhead' || identifier.value === 'ifNoAhead' ||
+      identifier.value === 'ifBehind' || identifier.value === 'ifNoBehind' ||
+      identifier.value.startsWith('group_') || identifier.value.startsWith('ref_')) {
+      throw new Error(`The predefined identifier ${identifier.value} cannot be used as a name of production`);
+    }
   }
 
   parseExpression() {

@@ -16,6 +16,32 @@ describe('EBNFParser toRegExp method', () => {
     expect(result).toEqual(expected);
   };
 
+  test('должен выбрасывать ошибку при использовании предопределенных идентификаторов', () => {
+    expect(() => parser.parse('digit = inRange("0" to "9");')).toThrow('The predefined identifier');
+    expect(() => parser.parse('nonDigit = notInRange("0" to "9");')).toThrow('The predefined identifier');
+    expect(() => parser.parse('anyNonCr = inRange("0" to "9");')).toThrow('The predefined identifier');
+    expect(() => parser.parse('alphaNum = inRange("A" to "Z" | "0" to "9");')).toThrow('The predefined identifier');
+    expect(() => parser.parse('nonAlphaNum = notInRange("A" to "Z" | "0" to "9");')).toThrow('The predefined identifier');
+    expect(() => parser.parse('space = " " | "\t" | "\n";')).toThrow('The predefined identifier');
+    expect(() => parser.parse('nonSpace = inRange("0" to "9");')).toThrow('The predefined identifier');
+    expect(() => parser.parse('wordBound = inRange("0" to "9");')).toThrow('The predefined identifier');
+    expect(() => parser.parse('nonWordBound = notInRange("0" to "9");')).toThrow('The predefined identifier');
+    expect(() => parser.parse('lineStart = inRange("0" to "9");')).toThrow('The predefined identifier');
+    expect(() => parser.parse('lineEnd = inRange("0" to "9");')).toThrow('The predefined identifier');
+
+    expect(() => parser.parse('inRange = " " | "\t" | "\n";')).toThrow('The predefined identifier');
+    expect(() => parser.parse('notInRange = " " | "\t" | "\n";')).toThrow('The predefined identifier');
+    expect(() => parser.parse('to = " " | "\t" | "\n";')).toThrow('The predefined identifier');
+
+    expect(() => parser.parse('ifAhead = inRange("0" to "9");')).toThrow('The predefined identifier');
+    expect(() => parser.parse('ifNoAhead = inRange("0" to "9");')).toThrow('The predefined identifier');
+    expect(() => parser.parse('ifBehind = inRange("0" to "9");')).toThrow('The predefined identifier');
+    expect(() => parser.parse('ifNoBehind = inRange("0" to "9");')).toThrow('The predefined identifier');
+
+    expect(() => parser.parse('group_g12 = inRange("0" to "9");')).toThrow('The predefined identifier');
+    expect(() => parser.parse('ref_g12 = inRange("0" to "9");')).toThrow('The predefined identifier');
+  });
+
   test('должен выдать регулярку "цифра"', () => {
     testSerialize('main = digit;', '\\d');
   });
@@ -62,19 +88,19 @@ describe('EBNFParser toRegExp method', () => {
   });
   
   test('должен выбрасывать ошибку когда не одиночный символ в регулярке "набор символов"', () => {
-      expect(() => testSerialize('main = inRange("ab" | "b" | "c");', '[abc]')).toThrow('Expected character');
+      expect(() => parser.parse('main = inRange("ab" | "b" | "c");')).toThrow('Expected character');
     });
-	
+
   test('должен выбрасывать ошибку когда не альтернатива и не диапазон в регулярке "набор символов" п.1', () => {
-      expect(() => testSerialize('main = inRange(inRange("a" to "b") | "c"+);', '[abc]')).toThrow('Expected alternative or interval');
+      expect(() => parser.parse('main = inRange(inRange("a" to "b") | "c"+);')).toThrow('Expected alternative or interval');
     });
-	
+
   test('должен выбрасывать ошибку когда не альтернатива и не диапазон в регулярке "набор символов" п.2', () => {
-      expect(() => testSerialize('main = inRange(inRange("a" | "b"+) | "c");', '[abc]')).toThrow('Expected alternative or interval');
+      expect(() => parser.parse('main = inRange(inRange("a" | "b"+) | "c");')).toThrow('Expected alternative or interval');
     });
-	
+
   test('должен выбрасывать ошибку когда не альтернатива и не диапазон в регулярке "набор символов" п.3', () => {
-      expect(() => testSerialize('main = inRange(inRange("a" | inRange("b" to "c")));', '[abc]')).toThrow('Expected alternative or interval');
+      expect(() => parser.parse('main = inRange(inRange("a" | inRange("b" to "c")));')).toThrow('Expected alternative or interval');
     });
 
   test('должен выдать регулярку "набор символов с диапазоном"', () => {
@@ -87,7 +113,7 @@ describe('EBNFParser toRegExp method', () => {
 
   test('должен выдать регулярку "альтернатива"', () => {
     testSerialize('main = "some" | "other";', '(some|other)');
-	 testSerialize('main = "some" | "other" | "3";', '(some|other|3)');
+    testSerialize('main = "some" | "other" | "3";', '(some|other|3)');
   });
 
   test('должен выдать регулярку "начало и конец строки"', () => {
@@ -98,7 +124,6 @@ describe('EBNFParser toRegExp method', () => {
     testSerialize('main = (space | nonSpace);', '(?:\\s|\\S)');
   });
 
-  //TODO синтаксические ошибки г) предопределенные идентификаторы
   //TODO позиция ошибки
 
   test('должен выдать регулярку "повторение 0 или более раз"', () => {

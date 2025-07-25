@@ -32,7 +32,7 @@ describe('EBNFParser', () => {
     });
 
     test('должна разбирать операторы', () => {
-      const tokens = parser.tokenize('| * + ? { } , ( ) ~');
+      const tokens = parser.tokenize('| * + ? { } , ( ) ');
       expect(tokens).toEqual([
         { type: 'PIPE', value: '|' },
         { type: 'STAR', value: '*' },
@@ -43,7 +43,6 @@ describe('EBNFParser', () => {
         { type: 'COMMA', value: ',' },
         { type: 'LPAREN', value: '(' },
         { type: 'RPAREN', value: ')' },
-		{ type: 'TILDE', value: '~' }
       ]);
     });
 
@@ -59,24 +58,24 @@ describe('EBNFParser', () => {
 
   describe('Парсинг', () => {
     test('должен разбирать простое правило', () => {
-      const ast = parser.parse('digit = "0";');
+      const ast = parser.parse('aDigit = "0";');
       expect(ast).toEqual({
         type: 'grammar',
         productions: [{
           type: 'production',
-          identifier: { type: 'IDENTIFIER', value: 'digit' },
+          identifier: { type: 'IDENTIFIER', value: 'aDigit' },
           expression: { type: 'terminal', value: '0' }
         }]
       });
     });
 
     test('должен разбирать альтернативы', () => {
-      const ast = parser.parse('digit = "0" | "1";');
+      const ast = parser.parse('bit = "0" | "1";');
       expect(ast).toEqual({
         type: 'grammar',
         productions: [{
           type: 'production',
-          identifier: { type: 'IDENTIFIER', value: 'digit' },
+          identifier: { type: 'IDENTIFIER', value: 'bit' },
           expression: {
             type: 'alternative',
             left: { type: 'terminal', value: '0' },

@@ -37,6 +37,9 @@ class EBNFParser {
           if (!ignore) {
             tokens.push({ type, value: match[0] });
           }
+          if (type === 'TERMINAL') {
+            this.validateTerminal(tokens[tokens.length - 1].value.slice(1, -1), pos, input);
+          }
           pos += match[0].length;
           matched = true;
           break;
@@ -49,6 +52,22 @@ class EBNFParser {
     }
 
     return tokens;
+  }
+
+  validateTerminal(value, pos, input) {
+    let bsPos = -1;
+    while ((bsPos = value.indexOf('\\', bsPos + 1)) !== -1) {
+      if (// check \xXX
+        !(value.length >= bsPos + 1 + 3 &&
+        value[bsPos + 1] == 'x' && value.substring(bsPos + 1, bsPos + 4).match(/^x[0-9a-fA-F]{2}/) !== null) &&
+        // check \uXXXX
+        !(value.length >= bsPos + 1 + 5 &&
+        value[bsPos + 1] == 'u' && value.substring(bsPos + 1, bsPos + 4).match(/^u[0-9a-fA-F]{4}/) !== null)
+      ) {
+        throw new Error(`Backslash cannot be used in terminal. Near ${pos}: '${value}'`);
+      }
+    }
+    
   }
 
   /**
@@ -89,7 +108,9 @@ class EBNFParser {
       identifier.value === 'inRange' || identifier.value === 'notInRange' || identifier.value === 'to' ||
       identifier.value === 'ifAhead' || identifier.value === 'ifNoAhead' ||
       identifier.value === 'ifBehind' || identifier.value === 'ifNoBehind' ||
-      identifier.value.startsWith('group_') || identifier.value.startsWith('ref_')) {
+      identifier.value === 'tab' || identifier.value === 'newLine' || identifier.value === 'cr' || identifier.value === 'backslash' ||
+      identifier.value.startsWith('group_') || identifier.value.startsWith('ref_')
+    ) {
       throw new Error(`The predefined identifier ${identifier.value} cannot be used as a name of production`);
     }
   }
@@ -113,7 +134,8 @@ class EBNFParser {
            this.peek().type !== 'PIPE' && 
            this.peek().type !== 'SEMICOLON' && 
            this.peek().type !== 'RPAREN' && 
-           this.peek().type !== 'RBRACE') {
+           this.peek().type !== 'RBRACE'
+    ) {
       const right = this.parseTerm();
       left = { type: 'sequence', left, right };
     }
@@ -187,7 +209,8 @@ class EBNFParser {
     }
 
     if (expr.type === 'identifier' && 
-      (expr.value === 'ifAhead' || expr.value === 'ifNoAhead' || expr.value === 'ifBehind' || expr.value === 'ifNoBehind')) {
+      (expr.value === 'ifAhead' || expr.value === 'ifNoAhead' || expr.value === 'ifBehind' || expr.value === 'ifNoBehind')
+    ) {
       this.consume("LPAREN");
       const subExpr = this.parseExpression();
       this.consume('RPAREN');
@@ -213,7 +236,9 @@ class EBNFParser {
 
   validateInRangeTerminal(inRange, expr) {
     if (expr.type === 'terminal') {
-      if (expr.value === null || expr.value === undefined || expr.value.length !== 1) {
+      if (expr.value === null || expr.value === undefined || 
+        !(expr.value.length === 1 || expr.value.match(/^\\x[0-9a-fA-F]{2}$/) || expr.value.match(/^\\u[0-9a-fA-F]{4}$/))
+      ) {
         throw new Error(`Expected character inside ${inRange}, got "${expr.value}"`);
       }
     } else {
@@ -333,6 +358,7 @@ class EBNFParser {
     }
 
     if (ast.type === 'grammar') {
+      this.astRoot = ast;
       const main = ast.productions.find(item => item.type === 'production' && item.identifier.value === 'main');
       if (main === undefined) {
         throw new Error('Production "main" not found');
@@ -438,10 +464,20 @@ class EBNFParser {
         return '^';
       } else if (ast.value === 'lineEnd') {
         return '$';
+      } else if (ast.value === 'tab') {
+        return '\\t';
+      } else if (ast.value === 'newLine') {
+        return '\\n';
+      } else if (ast.value === 'cr') {
+        return '\\r';
+      } else if (ast.value === 'backslash') {
+        return '\\';
       } else if (ast.value.startsWith('ref_')) {
         return '\\k<' + ast.value.substring('ref_'.length) + '>';
+      } else if (this.astRoot.productions.filter(x => x.identifier.value === ast.value).length > 0) {
+        return this.toRegExp2(this.astRoot.productions.filter(x => x.identifier.value === ast.value)[0], 'grammar');
       } else {
-        return ast.value;
+        throw new Error(`Unknown identifier: ${ast.value}`);
       }
     }
 

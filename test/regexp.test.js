@@ -9,10 +9,11 @@ describe('EBNFParser toRegExp method', () => {
 
   const testSerialize = (ebnf, expected) => {
     const ast = parser.parse(ebnf);
-    //if (expected === '(b|\\s){n}') {
-    //  console.log(JSON.stringify(ast));
-    //}
     const result = parser.toRegExp(ast);
+    if (expected === '(?<!\\$)\\d+') {
+      //console.log(JSON.stringify(ast));
+      //console.log(result);
+    }
     expect(result).toEqual(expected);
   };
 
@@ -70,8 +71,8 @@ describe('EBNFParser toRegExp method', () => {
     testSerialize('main = nonSpace;', '\\S');
   });
 
-  test('должен выдать регулярку с экранированными символами', () => {
-    testSerialize('main = "\'\\t\\n\\r";', '\'\\t\\n\\r');
+  test('не должен выдать регулярку с экранированными символами', () => {
+    expect(() => parser.parse('main = "\'\\t\\n\\r";', '\'\\t\\n\\r')).toThrow('Backslash cannot be used');
   });
 
   test('должен выдать регулярку "граница слова"', () => {
@@ -88,20 +89,20 @@ describe('EBNFParser toRegExp method', () => {
   });
   
   test('должен выбрасывать ошибку когда не одиночный символ в регулярке "набор символов"', () => {
-      expect(() => parser.parse('main = inRange("ab" | "b" | "c");')).toThrow('Expected character');
-    });
+    expect(() => parser.parse('main = inRange("ab" | "b" | "c");')).toThrow('Expected character');
+  });
 
   test('должен выбрасывать ошибку когда не альтернатива и не диапазон в регулярке "набор символов" п.1', () => {
-      expect(() => parser.parse('main = inRange(inRange("a" to "b") | "c"+);')).toThrow('Expected alternative or interval');
-    });
+    expect(() => parser.parse('main = inRange(inRange("a" to "b") | "c"+);')).toThrow('Expected alternative or interval');
+  });
 
   test('должен выбрасывать ошибку когда не альтернатива и не диапазон в регулярке "набор символов" п.2', () => {
-      expect(() => parser.parse('main = inRange(inRange("a" | "b"+) | "c");')).toThrow('Expected alternative or interval');
-    });
+    expect(() => parser.parse('main = inRange(inRange("a" | "b"+) | "c");')).toThrow('Expected alternative or interval');
+  });
 
   test('должен выбрасывать ошибку когда не альтернатива и не диапазон в регулярке "набор символов" п.3', () => {
-      expect(() => parser.parse('main = inRange(inRange("a" | inRange("b" to "c")));')).toThrow('Expected alternative or interval');
-    });
+    expect(() => parser.parse('main = inRange(inRange("a" | inRange("b" to "c")));')).toThrow('Expected alternative or interval');
+  });
 
   test('должен выдать регулярку "набор символов с диапазоном"', () => {
     testSerialize('main = inRange("a" to "c" | "0" | "3");', '[a-c03]');
@@ -177,6 +178,10 @@ describe('EBNFParser toRegExp method', () => {
 
   //TODO логические ошибки д) нет циклов, е) есть main
 
+  test('должен выбрасывать ошибку когда нет правила main', () => {
+      expect(() => parser.toRegExp(parser.parse('other = inRange("a" | "b" to "c");'))).toThrow('Production "main" not found');
+    });
+
   test('должен выдать регулярку "именованная группа"', () => {
     testSerialize('main = group_some("name" | space);', '(?<some>name|\\s)');
   });
@@ -198,5 +203,26 @@ describe('EBNFParser toRegExp method', () => {
     testSerialize('main = ifNoBehind("$") digit+;', '(?<!\\$)\\d+');
   });
 
+  // notInRange()+
+
   //TODO несколько правил
+  test('должен выдать регулярку "email', () => {
+    let reg = 
+      'QTEXT = notInRange("\\x0d" | "\\x22" | "\\x5c" | "\\x80" to "\\xff"); \n' +
+      'DTEXT = notInRange("\\x0d" | "[" | "\\x5c" | "]" | "\\x80" to "\\xff"); \n' +
+      'ATOM = (notInRange("\\x00" to "\\x20" | "\\x22" | "(" | ")" | "," | "." | ":" | ";" | "<" | ">" | "@" | "[" | "\\x5c" | "]" | "\\x7f" to "\\xff"))+; \n' +
+      'QUOTED_PAIR = "\\x5c" inRange("\\x00" to "\\x7f"); (* \\x5c is \ *) \n' +
+      'DOMAIN_LITERAL = "[" (DTEXT | QUOTED_PAIR)* "]"; (* \\x5b is [, \\x5d is ] *) \n' +
+      'QUOTED_STRING  = "\\x22" (QTEXT | QUOTED_PAIR)* "\\x22"; (* \\x22 is " *) \n' +
+      'DOMAIN_REF = ATOM; \n' +
+      'SUB_DOMAIN = (DOMAIN_REF | DOMAIN_LITERAL); \n' +
+      'WORD = (ATOM | QUOTED_STRING); \n' +
+      'DOMAIN = SUB_DOMAIN ("." SUB_DOMAIN)*; (* \\x2e is . *) \n' +
+      'LOCAL_PART = WORD ("." WORD)*; \n' +
+      'SPEC = LOCAL_PART "@" DOMAIN; \n' +
+      'PATTERN = SPEC; \n' +
+      'main = lineStart SPEC lineEnd;';
+    const result = parser.toRegExp(parser.parse(reg));
+    expect(result.length > 0).toEqual(true);
+  });
 });

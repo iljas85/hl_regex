@@ -10,10 +10,6 @@ describe('EBNFParser toRegExp method', () => {
   const testSerialize = (ebnf, expected) => {
     const ast = parser.parse(ebnf);
     const result = parser.toRegExp(ast);
-    if (expected === '(?<!\\$)\\d+') {
-      //console.log(JSON.stringify(ast));
-      //console.log(result);
-    }
     expect(result).toEqual(expected);
   };
 
@@ -112,6 +108,10 @@ describe('EBNFParser toRegExp method', () => {
     testSerialize('main = notInRange("a" | "b" | "c");', '[^abc]');
   });
 
+  test('должен выдать регулярку "набор символов с диапазоном с повторением"', () => {
+    testSerialize('main = inRange("a" | "b" to "d")+;', '[ab-d]+');
+  });
+
   test('должен выдать регулярку "альтернатива"', () => {
     testSerialize('main = "some" | "other";', '(some|other)');
     testSerialize('main = "some" | "other" | "3";', '(some|other|3)');
@@ -176,11 +176,19 @@ describe('EBNFParser toRegExp method', () => {
     testSerialize('main = ("b" | space) {3, 345}?;', '(?:b|\\s){3,345}?');
   });
 
-  //TODO логические ошибки д) нет циклов, е) есть main
 
   test('должен выбрасывать ошибку когда нет правила main', () => {
-      expect(() => parser.toRegExp(parser.parse('other = inRange("a" | "b" to "c");'))).toThrow('Production "main" not found');
-    });
+    expect(() => parser.toRegExp(parser.parse('other = inRange("a" | "b" to "c");'))).toThrow('Production "main" not found');
+  });
+
+  test('должен выбрасывать ошибку когда есть цикл', () => {
+    const reg = `
+      main = lineStart other lineEnd;
+      other = inRange("a" | "b" to "c") | main;
+      `;
+    expect(() => parser.toRegExp(parser.parse(reg))).toThrow('Production cycles is not allowed');
+  });
+
 
   test('должен выдать регулярку "именованная группа"', () => {
     testSerialize('main = group_some("name" | space);', '(?<some>name|\\s)');
@@ -203,9 +211,6 @@ describe('EBNFParser toRegExp method', () => {
     testSerialize('main = ifNoBehind("$") digit+;', '(?<!\\$)\\d+');
   });
 
-  // notInRange()+
-
-  //TODO несколько правил
   test('должен выдать регулярку "email', () => {
     let reg = 
       'QTEXT = notInRange("\\x0d" | "\\x22" | "\\x5c" | "\\x80" to "\\xff"); \n' +

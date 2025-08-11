@@ -67,7 +67,6 @@ class EBNFParser {
         throw new Error(`Backslash cannot be used in terminal. Near ${pos}: '${value}'`);
       }
     }
-    
   }
 
   /**
@@ -146,6 +145,21 @@ class EBNFParser {
   parseTerm() {
     let expr = this.parseFactor();
     
+    if (expr.type === 'identifier' && expr.value === 'inRange') {
+      this.consume("LPAREN");
+      const subExpr = this.parseExpression();
+      this.consume('RPAREN');
+      this.validateInRange(expr.value, subExpr);
+      expr = { type: 'range', expression: { type: 'group', expression: subExpr } };
+    }
+    else if (expr.type === 'identifier' && expr.value === 'notInRange') {
+      this.consume("LPAREN");
+      const subExpr = this.parseExpression();
+      this.consume('RPAREN');
+      this.validateInRange(expr.value, subExpr);
+      expr = { type: 'notrange', expression: { type: 'group', expression: subExpr } };
+    }
+
     const token = this.peek();
     if (token === undefined) {
       return expr;
@@ -174,22 +188,6 @@ class EBNFParser {
         const rb = this.consume('RBRACE').value;
         return { type: 'repetition', operator: '{' + min + rb, min: min,  max: min, expression: expr };
       }
-    }
-
-    if (expr.type === 'identifier' && expr.value === 'inRange') {
-      this.consume("LPAREN");
-      const subExpr = this.parseExpression();
-      this.consume('RPAREN');
-      this.validateInRange(expr.value, subExpr);
-      return { type: 'range', expression: { type: 'group', expression: subExpr } };
-    }
-
-    if (expr.type === 'identifier' && expr.value === 'notInRange') {
-      this.consume("LPAREN");
-      const subExpr = this.parseExpression();
-      this.consume('RPAREN');
-      this.validateInRange(expr.value, subExpr);
-      return { type: 'notrange', expression: { type: 'group', expression: subExpr } };
     }
 
     if (expr.type === 'terminal' && token.type === 'IDENTIFIER' && token.value === 'to') {
@@ -363,6 +361,7 @@ class EBNFParser {
       if (main === undefined) {
         throw new Error('Production "main" not found');
       }
+      this.productions = [];
       return this.toRegExp2(main, 'grammar');
     }
 
@@ -371,7 +370,13 @@ class EBNFParser {
 
   toRegExp2(ast, parentType) {
     if (ast.type === 'production') {
-      return `${this.toRegExp2(ast.expression)}`;
+      if (this.productions.find(item => item === ast.identifier.value) !== undefined) {
+        throw new Error(`Production cycles is not allowed: ${ast.identifier.value}`);
+      }
+      this.productions.push(ast.identifier.value);
+      const result = `${this.toRegExp2(ast.expression)}`;
+      this.productions.pop();
+      return result;
     }
 
     if (ast.type === 'alternative') {
